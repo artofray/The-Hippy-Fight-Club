@@ -1,7 +1,7 @@
 // The Shady Acres stage: background, both fighters, hit effects and finisher effects.
 import { motion, AnimatePresence, useAnimate } from 'motion/react';
 import { useEffect, useState } from 'react';
-import signImg from '../assets/game/sign.png';
+import arenaImg from '../assets/game/arena.jpg';
 import type { Fx, GameFighter, Pose } from './roster';
 
 export type Side = 'left' | 'right';
@@ -253,27 +253,9 @@ export default function Stage(props: StageProps) {
       ref={ref}
       className="relative w-full h-full overflow-hidden"
       style={{
-        background:
-          'radial-gradient(ellipse at 15% 30%, rgba(255,150,50,0.22), transparent 35%), radial-gradient(ellipse at 85% 30%, rgba(255,150,50,0.22), transparent 35%), linear-gradient(#0d1420 0%, #1b2330 45%, #3a2a1c 62%, #4a3524 100%)',
+        background: `linear-gradient(rgba(0,0,0,0.05) 40%, rgba(0,0,0,0.45)), url(${arenaImg}) center bottom / cover no-repeat, #1a1030`,
       }}
     >
-      {/* Fence rails */}
-      <div className="absolute left-0 right-0 top-[42%] h-[3px] bg-[#5a3d26] opacity-80" />
-      <div className="absolute left-0 right-0 top-[50%] h-[3px] bg-[#5a3d26] opacity-70" />
-      {/* Torches */}
-      {['8%', '92%'].map((left) => (
-        <motion.div
-          key={left}
-          className="absolute top-[22%] w-3 h-5 rounded-full"
-          style={{ left, background: 'radial-gradient(circle,#ffd166,#ff7b00 60%,transparent)', boxShadow: '0 0 24px 10px rgba(255,140,40,0.45)' }}
-          animate={{ scaleY: [1, 1.25, 0.95, 1.15, 1] }}
-          transition={{ duration: 0.9, repeat: Infinity }}
-        />
-      ))}
-      <img src={signImg} alt="Shady Acres" className="absolute left-1/2 -translate-x-1/2 top-[3%] w-[62%] max-w-[340px] pointer-events-none select-none" />
-      {/* Clay floor */}
-      <div className="absolute left-[-10%] right-[-10%] bottom-0 h-[22%] rounded-[50%_50%_0_0] bg-[radial-gradient(ellipse_at_50%_0%,#6b4a30,#3f2a1a_70%)]" />
-
       <FighterSprite fighter={props.left} side="left" stageW={stageW} action={props.actions.left} tick={props.tick} {...sideProps('left')} />
       <FighterSprite fighter={props.right} side="right" stageW={stageW} action={props.actions.right} tick={props.tick} {...sideProps('right')} />
 
