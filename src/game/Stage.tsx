@@ -201,6 +201,52 @@ function FxLayer({ fx, attacker, beatKey }: { fx: Fx[]; attacker: Side; beatKey:
           <ellipse cx="95" cy="10" rx="15" ry="5" fill="#2a170a" />
         </motion.svg>
       )}
+      {fx.includes('mouth') && (
+        <motion.div
+          className="absolute rounded-[50%] border-4 border-[#5b1a1a] overflow-hidden"
+          style={{ left: attacker === 'left' ? 'calc(36% - 80px)' : 'calc(64% - 80px)', top: '18%', width: 160, height: 130, zIndex: 6, background: 'radial-gradient(ellipse at 50% 60%, #120202 40%, #5b1a1a 75%)' }}
+          initial={{ scale: 0 }}
+          animate={{ scale: [0, 1.2, 1] }}
+          transition={{ duration: 0.5 }}
+        >
+          <div className="absolute top-0 inset-x-4 h-4" style={{ background: 'repeating-linear-gradient(90deg,#fff 0 14px,transparent 14px 20px)' }} />
+          <div className="absolute bottom-0 inset-x-4 h-4" style={{ background: 'repeating-linear-gradient(90deg,#fff 0 14px,transparent 14px 20px)' }} />
+        </motion.div>
+      )}
+      {fx.includes('stink') && <Smoke x={mid} colors={['#7a5a2e', '#9c7a3c', '#5e4420', '#a8893f', '#6b4f26']} size={1.5} />}
+      {fx.includes('pill') && (
+        <motion.div
+          className="absolute rounded-full border-2 border-black overflow-hidden flex"
+          style={{ top: '62%', width: 110, height: 40, zIndex: 7 }}
+          initial={{ left: `calc(${ax} - 55px)`, rotate: -10 }}
+          animate={{ left: `calc(${vx} - 55px)`, rotate: 20 }}
+          transition={{ duration: 0.35, ease: 'easeIn' }}
+        >
+          <div className="w-1/2 h-full bg-red-600" />
+          <div className="w-1/2 h-full bg-white text-[9px] font-black text-black flex items-center justify-center">OXY</div>
+        </motion.div>
+      )}
+      {fx.includes('screech') &&
+        [0, 1, 2].map((i) => (
+          <motion.div
+            key={i}
+            className="absolute rounded-full border-4 border-white/80"
+            style={{ left: `calc(${ax} - 40px)`, top: '20%', width: 80, height: 80, zIndex: 6 }}
+            animate={{ scale: [0.3, 4], opacity: [1, 0] }}
+            transition={{ duration: 0.9, delay: i * 0.25, repeat: 1 }}
+          />
+        ))}
+      {fx.includes('slurp') &&
+        Array.from({ length: 12 }).map((_, i) => (
+          <motion.div
+            key={i}
+            className="absolute w-3 h-4 rounded-[50%_50%_50%_50%/60%_60%_40%_40%] bg-sky-400"
+            style={{ top: `${30 + (i % 4) * 6}%`, zIndex: 6 }}
+            initial={{ left: vx, opacity: 0 }}
+            animate={{ left: [vx, ax], opacity: [0, 1, 0] }}
+            transition={{ duration: 0.7, delay: i * 0.12 }}
+          />
+        ))}
       {fx.includes('barrels') &&
         [0, 1].map((i) => (
           <motion.div

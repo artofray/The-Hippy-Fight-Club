@@ -56,7 +56,7 @@ function Hud({ fighter, hp, meter, side, label }: { fighter: GameFighter; hp: nu
 
 function SelectScreen({ onFight }: { onFight: (p1: string, p2: string) => void }) {
   const [p1, setP1] = useState(ROSTER[0].id);
-  const [p2, setP2] = useState(ROSTER[3].id);
+  const [p2, setP2] = useState('orca-winfrey');
   // Picking the fighter the other side has swaps the two, so no button is ever dead.
   const pick1 = (id: string) => (id === p2 && setP2(p1), setP1(id));
   const pick2 = (id: string) => (id === p1 && setP1(p2), setP2(id));
@@ -73,7 +73,7 @@ function SelectScreen({ onFight }: { onFight: (p1: string, p2: string) => void }
             aria-label={`${tag}: ${f.name}`}
           >
             <img src={f.face} alt="" className="w-full aspect-square object-cover" />
-            <div className="absolute bottom-0 inset-x-0 bg-black/70 text-[10px] font-bold py-0.5 truncate px-1">{f.name.split(' ')[0]}</div>
+            <div className="absolute bottom-0 inset-x-0 bg-black/70 text-[10px] font-bold py-0.5 truncate px-1">{f.name.replace(/^The /, '').split(' ')[0]}</div>
           </button>
         );
       })}
@@ -95,7 +95,7 @@ function SelectScreen({ onFight }: { onFight: (p1: string, p2: string) => void }
         <div className="text-sm font-bold mb-1.5 text-sky-400">VS CPU</div>
         {row(p2, pick2, 'CPU', '#38bdf8')}
       </div>
-      <div className="flex items-end justify-center gap-2 h-48">
+      <div className="flex items-end justify-center gap-2 h-40 shrink-0">
         <img src={a.body} alt="" className="h-full object-contain" />
         <div className="font-display text-3xl font-extrabold self-center text-[#FFE14D]">VS</div>
         <img src={b.body} alt="" className="h-full object-contain -scale-x-100" />
