@@ -7,9 +7,11 @@ import {
   Footprints,
   HelpCircle,
   Megaphone,
+  Pause,
   RotateCcw,
   ScrollText,
   Shield,
+  SlidersHorizontal,
   Sparkles,
   Swords,
   Trophy,
@@ -17,12 +19,31 @@ import {
   Zap,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import arenaImg from '../assets/game/arena.jpg';
-import { playClayImpact, playKoHorn, playRingBell, playTauntChime } from '../lib/soundFx';
+import { loadGameSettings, saveGameSettings } from '../lib/gameSettings';
+import type { GameSettings } from '../lib/gameSettings';
+import {
+  applyImmersiveFullscreen,
+  isNativePlatform,
+  registerAndroidBackButton,
+  triggerHaptic,
+} from '../lib/mobilePlatform';
+import {
+  playBlockClank,
+  playClayImpact,
+  playFinisherBeatFx,
+  playFinisherStart,
+  playKoHorn,
+  playRingBell,
+  playTauntChime,
+  playUiTap,
+  setAudioSettings,
+} from '../lib/soundFx';
 import { cpuMove, FINISH_HP, MAX_HP, MAX_METER, newFight, resolveTurn } from './engine';
 import type { FightState, Move } from './engine';
+import PauseSettingsModal from './PauseSettingsModal';
 import { fighterById, ROSTER } from './roster';
 import type { GameFighter } from './roster';
 import Stage from './Stage';
@@ -186,7 +207,15 @@ function TopCornerHud({
   );
 }
 
-function SelectScreen({ onFight, onExit }: { onFight: (p1: string, p2: string) => void; onExit?: () => void }) {
+function SelectScreen({
+  onFight,
+  onOpenSettings,
+  onExit,
+}: {
+  onFight: (p1: string, p2: string) => void;
+  onOpenSettings: () => void;
+  onExit?: () => void;
+}) {
   const [p1, setP1] = useState(ROSTER[0].id);
   const [p2, setP2] = useState('orca-winfrey');
   // Picking the fighter the other side has swaps the two, so no button is ever dead.
@@ -239,15 +268,26 @@ function SelectScreen({ onFight, onExit }: { onFight: (p1: string, p2: string) =
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]" />
           <span>Shady Acres Arena</span>
         </div>
-        {onExit && (
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={onExit}
-            className="holo-action-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-sky-100 cursor-pointer"
+            onClick={onOpenSettings}
+            aria-label="Open settings"
+            className="holo-action-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-sky-100 flex items-center gap-1.5 cursor-pointer"
           >
-            Studio
+            <SlidersHorizontal className="w-3.5 h-3.5 text-sky-300" />
+            <span>Settings</span>
           </button>
-        )}
+          {onExit && (
+            <button
+              type="button"
+              onClick={onExit}
+              className="holo-action-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-sky-100 cursor-pointer"
+            >
+              Studio
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Main content */}
@@ -343,14 +383,73 @@ export default function FightMode({ onExit }: { onExit?: () => void }) {
   const [dockTab, setDockTab] = useState<DockTab>('actions');
   const [battleLog, setBattleLog] = useState<LogEntry[]>([]);
   const [landedHit, setLandedHit] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [settings, setSettings] = useState<GameSettings>(() => loadGameSettings(isNativePlatform()));
 
   const alive = useRef(true);
+  const runIdRef = useRef(0);
+  const pausedRef = useRef(false);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  pausedRef.current = menuOpen && screen !== 'select';
+
   useEffect(() => () => void (alive.current = false), []);
+
+  // Persist settings and keep audio mixer in sync
+  useEffect(() => {
+    setAudioSettings(settings);
+    saveGameSettings(settings);
+  }, [settings]);
+
+  // Apply immersive fullscreen automatically on native Android when enabled
+  useEffect(() => {
+    if (isNativePlatform()) {
+      void applyImmersiveFullscreen(settings.fullscreenEnabled);
+    }
+  }, [settings.fullscreenEnabled]);
+
+  // Keep fullscreen toggle accurate if user exits browser fullscreen via system Escape
+  useEffect(() => {
+    if (typeof document === 'undefined' || isNativePlatform()) return;
+    const onFsChange = () => {
+      const active = Boolean(document.fullscreenElement);
+      setSettings((prev) => (prev.fullscreenEnabled === active ? prev : { ...prev, fullscreenEnabled: active }));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const updateSettings = useCallback((patch: Partial<GameSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleToggleFullscreen = useCallback((next: boolean) => {
+    setSettings((prev) => ({ ...prev, fullscreenEnabled: next }));
+    void applyImmersiveFullscreen(next);
+  }, []);
+
+  // Sleep that pauses cleanly while the pause menu is open and aborts if match resets
+  const waitMs = useCallback(async (ms: number, runId: number): Promise<boolean> => {
+    let remaining = ms;
+    while (remaining > 0) {
+      if (!alive.current || runIdRef.current !== runId) return false;
+      if (pausedRef.current) {
+        await sleep(80);
+        continue;
+      }
+      const step = Math.min(80, remaining);
+      await sleep(step);
+      remaining -= step;
+    }
+    return alive.current && runIdRef.current === runId;
+  }, []);
 
   const p1 = fighterById(ids[0]);
   const p2 = fighterById(ids[1]);
 
-  const start = (a: string, b: string) => {
+  const start = useCallback((a: string, b: string) => {
+    runIdRef.current += 1;
+    setMenuOpen(false);
     setIds([a, b]);
     setFight(newFight());
     setLastMove(null);
@@ -367,9 +466,22 @@ export default function FightMode({ onExit }: { onExit?: () => void }) {
     setScreen('fight');
     setBusy(false);
     playRingBell();
-  };
+    void triggerHaptic('tap', settingsRef.current.hapticsEnabled);
+  }, []);
+
+  const openFighterSelect = useCallback(() => {
+    runIdRef.current += 1;
+    setMenuOpen(false);
+    setBusy(false);
+    setFinisher(null);
+    setLabels({});
+    setImpactWord(null);
+    setScreen('select');
+    playUiTap();
+  }, []);
 
   const runFinisher = async (attacker: Side) => {
+    const runId = runIdRef.current;
     const att = attacker === 'left' ? p1 : p2;
     const vic = attacker === 'left' ? p2 : p1;
     const victim: Side = attacker === 'left' ? 'right' : 'left';
@@ -380,31 +492,41 @@ export default function FightMode({ onExit }: { onExit?: () => void }) {
     setImpactWord(null);
     setCaption(`${att.name} goes for the finisher...`);
     setFinisher({ attacker, fx: [], beatKey: 0 });
-    await sleep(1300);
+    playFinisherStart();
+    void triggerHaptic('finisherStart', settingsRef.current.hapticsEnabled);
+    if (!(await waitMs(1300, runId))) return;
     let key = 1;
     for (const beat of att.finisher.beats) {
-      if (!alive.current) return;
+      if (!alive.current || runIdRef.current !== runId) return;
       const fill = (t: string) => t.replace(/\{A\}/g, att.name).replace(/\{V\}/g, vic.name);
+      const fx = beat.fx ?? [];
       setCaption(fill(beat.caption));
       setFinisher({
         attacker,
         a: beat.a,
         v: beat.v,
-        fx: beat.fx ?? [],
+        fx,
         bubble: beat.bubble ? { side: beat.bubble.who === 'A' ? attacker : victim, text: fill(beat.bubble.text) } : undefined,
         beatKey: key++,
       });
-      if (beat.fx?.includes('impact') || beat.fx?.includes('shake')) playClayImpact(true);
-      await sleep(beat.ms);
+      if (fx.length > 0) {
+        playFinisherBeatFx(fx);
+      }
+      if (fx.some((item) => item === 'impact' || item === 'shake' || item === 'screech' || item === 'mouth' || item === 'pill' || item === 'puddle' || item === 'ash')) {
+        void triggerHaptic('finisherBeat', settingsRef.current.hapticsEnabled);
+      }
+      if (!(await waitMs(beat.ms, runId))) return;
     }
     playKoHorn();
+    void triggerHaptic('ko', settingsRef.current.hapticsEnabled);
     setWinner(attacker);
     setScreen('ko');
     setBusy(false);
   };
 
   const play = async (m1: Move) => {
-    if (busy || screen !== 'fight') return;
+    if (busy || menuOpen || screen !== 'fight') return;
+    const runId = runIdRef.current;
     setBusy(true);
     const m2 = cpuMove(fight, lastMove);
     const r = resolveTurn(fight, m1, m2, p1.name, p2.name);
@@ -415,10 +537,19 @@ export default function FightMode({ onExit }: { onExit?: () => void }) {
     setLabels({ left: MOVE_INFO[m1].label.toUpperCase(), right: MOVE_INFO[m2].label.toUpperCase() });
     setDamage({ left: r.dmgToP1, right: r.dmgToP2 });
     const hit = r.dmgToP1 + r.dmgToP2 > 0;
+    const heavy = Math.max(r.dmgToP1, r.dmgToP2) >= 14;
     if (r.dmgToP2 > 0) setLandedHit(true);
     setImpactWord(hit ? IMPACT_WORDS[Math.floor(Math.random() * IMPACT_WORDS.length)] : null);
-    if (hit) playClayImpact(Math.max(r.dmgToP1, r.dmgToP2) >= 14);
-    else if (m1 === 'taunt' || m2 === 'taunt') playTauntChime();
+    if (hit) {
+      playClayImpact(heavy);
+      void triggerHaptic(heavy ? 'heavyHit' : 'hit', settingsRef.current.hapticsEnabled);
+    } else if (m1 === 'block' || m2 === 'block') {
+      playBlockClank();
+      void triggerHaptic('block', settingsRef.current.hapticsEnabled);
+    } else if (m1 === 'taunt' || m2 === 'taunt') {
+      playTauntChime();
+      void triggerHaptic('tap', settingsRef.current.hapticsEnabled);
+    }
     setCall(r.call);
     setBattleLog((prev) => [
       { turn: fight.turn, p1Move: m1, p2Move: m2, call: r.call, dmgToP1: r.dmgToP1, dmgToP2: r.dmgToP2 },
@@ -426,13 +557,12 @@ export default function FightMode({ onExit }: { onExit?: () => void }) {
     ]);
     setFight(r.state);
     setLastMove(m1);
-    await sleep(900);
-    if (!alive.current) return;
+    if (!(await waitMs(900, runId))) return;
     setLabels({});
     setImpactWord(null);
     if (r.state.finisher === 'p2') {
       setCall(`${p2.name} smells blood...`);
-      await sleep(700);
+      if (!(await waitMs(700, runId))) return;
       return runFinisher('right');
     }
     if (r.state.finisher === 'p1') {
@@ -448,15 +578,37 @@ export default function FightMode({ onExit }: { onExit?: () => void }) {
   const canFinish = screen === 'fight' && fight.finisher === 'p1';
   const mustFinish = canFinish && fight.p2.hp <= 0;
 
-  // Desktop / Quest keyboard shortcuts during active fights
+  // Android hardware back button handling via Capacitor App plugin
+  useEffect(() => {
+    return registerAndroidBackButton(() => {
+      if (menuOpen) {
+        setMenuOpen(false);
+        return true;
+      }
+      if (screen !== 'select') {
+        setMenuOpen(true);
+        return true;
+      }
+      return false;
+    });
+  }, [menuOpen, screen]);
+
+  // Desktop / Quest keyboard shortcuts (Escape toggles Pause; 1-4 moves; F/Space Finisher)
   const playRef = useRef(play);
   playRef.current = play;
   const finishRef = useRef(runFinisher);
   finishRef.current = runFinisher;
   useEffect(() => {
-    if (screen !== 'fight') return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (busy) return;
+      if (e.key === 'Escape') {
+        if (menuOpen) {
+          setMenuOpen(false);
+        } else if (screen !== 'select') {
+          setMenuOpen(true);
+        }
+        return;
+      }
+      if (screen !== 'fight' || busy || menuOpen) return;
       if (e.key === '1' && !mustFinish) playRef.current('punch');
       else if (e.key === '2' && !mustFinish) playRef.current('kick');
       else if (e.key === '3' && !mustFinish) playRef.current('block');
@@ -468,7 +620,7 @@ export default function FightMode({ onExit }: { onExit?: () => void }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, busy, canFinish, mustFinish]);
+  }, [screen, busy, menuOpen, canFinish, mustFinish]);
 
   const fighterStatusText = canFinish
     ? 'FINISHER READY'
@@ -585,7 +737,7 @@ export default function FightMode({ onExit }: { onExit?: () => void }) {
       style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       {screen === 'select' ? (
-        <SelectScreen onFight={start} onExit={onExit} />
+        <SelectScreen onFight={start} onOpenSettings={() => setMenuOpen(true)} onExit={onExit} />
       ) : (
         <div className="relative flex-1 min-h-0 w-full h-full">
           {/* FULL-BLEED ARENA DIORAMA STAGE */}
@@ -639,14 +791,26 @@ export default function FightMode({ onExit }: { onExit?: () => void }) {
                     </div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setScreen('select')}
-                  title="Change fighters"
-                  className="p-1.5 rounded-lg bg-slate-900/80 border border-sky-300/25 hover:border-sky-300/70 text-sky-200 cursor-pointer"
-                >
-                  <Users className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setMenuOpen(true)}
+                    title="Pause & Settings (Esc)"
+                    aria-label="Pause match"
+                    className="p-1.5 rounded-lg bg-slate-900/80 border border-sky-300/25 hover:border-sky-300/70 text-amber-300 cursor-pointer"
+                  >
+                    <Pause className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openFighterSelect}
+                    title="Change fighters"
+                    aria-label="Change fighters"
+                    className="p-1.5 rounded-lg bg-slate-900/80 border border-sky-300/25 hover:border-sky-300/70 text-sky-200 cursor-pointer"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
 
               <div className="holo-panel rounded-xl p-2.5 text-[11px]">
@@ -690,10 +854,12 @@ export default function FightMode({ onExit }: { onExit?: () => void }) {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setScreen('select')}
-                  className="lg:hidden holo-panel rounded-lg px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-sky-200 cursor-pointer"
+                  onClick={() => setMenuOpen(true)}
+                  aria-label="Pause match"
+                  className="lg:hidden holo-panel rounded-lg px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-amber-300 flex items-center gap-1 cursor-pointer"
                 >
-                  Roster
+                  <Pause className="w-3 h-3" />
+                  Pause
                 </button>
                 <div className="holo-panel rounded-full px-4 sm:px-6 py-0.5 sm:py-1 flex items-center gap-2">
                   <span className="font-display text-sm sm:text-lg font-extrabold tracking-[0.18em] text-amber-300">
@@ -703,15 +869,13 @@ export default function FightMode({ onExit }: { onExit?: () => void }) {
                     R{fight.turn}
                   </span>
                 </div>
-                {onExit && (
-                  <button
-                    type="button"
-                    onClick={onExit}
-                    className="lg:hidden holo-panel rounded-lg px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-sky-200 cursor-pointer"
-                  >
-                    Studio
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={openFighterSelect}
+                  className="lg:hidden holo-panel rounded-lg px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-sky-200 cursor-pointer"
+                >
+                  Roster
+                </button>
               </div>
 
               <div className="w-full holo-panel rounded-2xl px-2.5 sm:px-4 py-2 flex items-center gap-2 sm:gap-3">
@@ -938,7 +1102,7 @@ export default function FightMode({ onExit }: { onExit?: () => void }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setScreen('select')}
+                    onClick={openFighterSelect}
                     className="holo-action-btn py-3 rounded-xl font-display text-xl font-extrabold tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Users className="w-4 h-4" />
@@ -950,6 +1114,17 @@ export default function FightMode({ onExit }: { onExit?: () => void }) {
           </div>
         </div>
       )}
+
+      <PauseSettingsModal
+        open={menuOpen}
+        inMatch={screen !== 'select'}
+        settings={settings}
+        onUpdateSettings={updateSettings}
+        onToggleFullscreen={handleToggleFullscreen}
+        onClose={() => setMenuOpen(false)}
+        onRematch={() => start(ids[0], ids[1])}
+        onSelectFighters={openFighterSelect}
+      />
     </div>
   );
 }
