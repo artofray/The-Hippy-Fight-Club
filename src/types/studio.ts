@@ -1,6 +1,6 @@
 export type FighterDivision = 'greenbacks' | 'legends' | 'rivals' | 'minted';
 
-export type WorkspaceTab = 'roster' | 'arena' | 'forge' | 'vault';
+export type WorkspaceTab = 'fight' | 'roster' | 'arena' | 'forge' | 'vault';
 
 export interface NFTTrait {
   category: string;
