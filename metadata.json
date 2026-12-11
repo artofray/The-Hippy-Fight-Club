@@ -1,0 +1,8 @@
+{
+  "name": "Hippy Fight Club Character Generator",
+  "description": "Late-90s TV Claymation Broadcast Studio & Matchup Arena for Hippy Fight Club: high-res 3D claymation turnaround sheets, finishing move videos, dual-announcer commentary, entrance music, and random S-NFT fighter minting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

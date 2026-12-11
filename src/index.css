@@ -1,0 +1,58 @@
+@import url('https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Big Shoulders Display", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-studio-bg: #101114;
+  --color-studio-surface: #181A1F;
+  --color-studio-elevated: #21242B;
+  --color-studio-border: #2C303A;
+  --color-broadcast-red: #DC2626;
+  --color-studio-amber: #F59E0B;
+  --color-clay-green: #22C55E;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #101114;
+  color: #F4F5F7;
+  font-family: var(--font-sans);
+  letter-spacing: 0.01em;
+}
+
+.broadcast-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.025) 0px,
+    rgba(255, 255, 255, 0.025) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes hitShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-6px, 2px, 0); }
+  45% { transform: translate3d(6px, -2px, 0); }
+  70% { transform: translate3d(-4px, 1px, 0); }
+}
+
+.animate-hit-shake {
+  animation: hitShake 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hit-shake {
+    animation: none;
+  }
+}
