@@ -80,10 +80,10 @@ function FighterSprite({
   const target = pose !== null ? { ...poseToTarget(pose, stageW, victim), transition: { duration: 0.7, ease: 'easeInOut' } } : actionTarget(action, stageW);
   return (
     <div
-      className="absolute bottom-[6%] h-[68%] flex items-end justify-center"
+      className="absolute bottom-[30%] sm:bottom-[27%] md:bottom-[29%] h-[42%] sm:h-[46%] md:h-[48%] flex items-end justify-center"
       style={{
-        [side]: '1%',
-        width: '48%',
+        [side]: '3%',
+        width: '44%',
         transform: side === 'right' ? 'scaleX(-1)' : undefined,
         zIndex: victim ? 2 : 3,
       }}
@@ -162,7 +162,7 @@ function FxLayer({ fx, attacker, beatKey }: { fx: Fx[]; attacker: Side; beatKey:
       {fx.includes('puddle') && (
         <motion.div
           className="absolute rounded-[50%]"
-          style={{ left: `calc(${vx} - 110px)`, bottom: '4%', width: 220, height: 46, zIndex: 1, background: 'conic-gradient(#ff4d6d,#ffb703,#ffe66d,#7cff6b,#4cc9f0,#b388ff,#ff70d8,#ff4d6d)', filter: 'blur(1px)' }}
+          style={{ left: `calc(${vx} - 110px)`, bottom: '28%', width: 220, height: 46, zIndex: 1, background: 'conic-gradient(#ff4d6d,#ffb703,#ffe66d,#7cff6b,#4cc9f0,#b388ff,#ff70d8,#ff4d6d)', filter: 'blur(1px)' }}
           initial={{ scaleX: 0 }}
           animate={{ scaleX: [0, 1.1, 1], rotate: [0, 8, 0] }}
           transition={{ duration: 1.2 }}
@@ -172,7 +172,7 @@ function FxLayer({ fx, attacker, beatKey }: { fx: Fx[]; attacker: Side; beatKey:
         <>
           <motion.div
             className="absolute"
-            style={{ left: `calc(${vx} - 75px)`, bottom: '5%', width: 150, height: 60, zIndex: 1, background: 'radial-gradient(ellipse at 50% 100%, #8f8f8f 0%, #5d5d5d 60%, transparent 72%)' }}
+            style={{ left: `calc(${vx} - 75px)`, bottom: '29%', width: 150, height: 60, zIndex: 1, background: 'radial-gradient(ellipse at 50% 100%, #8f8f8f 0%, #5d5d5d 60%, transparent 72%)' }}
             initial={{ scaleY: 0 }}
             animate={{ scaleY: 1 }}
             transition={{ duration: 0.9, delay: 0.4 }}
@@ -254,7 +254,7 @@ function FxLayer({ fx, attacker, beatKey }: { fx: Fx[]; attacker: Side; beatKey:
             className="absolute rounded-md border-2 border-[#3b220f]"
             style={{
               [attacker === 'left' ? 'right' : 'left']: `${2 + i * 13}%`,
-              bottom: '5%',
+              bottom: '29%',
               width: 52,
               height: 66,
               zIndex: 4,
@@ -296,69 +296,71 @@ export default function Stage(props: StageProps) {
 
   return (
     <div
-      ref={ref}
       className="relative w-full h-full overflow-hidden"
       style={{
-        background: `linear-gradient(rgba(0,0,0,0.05) 40%, rgba(0,0,0,0.45)), url(${arenaImg}) center bottom / cover no-repeat, #1a1030`,
+        background: `linear-gradient(rgba(0,0,0,0.05) 38%, rgba(0,0,0,0.45)), url(${arenaImg}) center 62% / cover no-repeat, #120b24`,
       }}
     >
-      <FighterSprite fighter={props.left} side="left" stageW={stageW} action={props.actions.left} tick={props.tick} {...sideProps('left')} />
-      <FighterSprite fighter={props.right} side="right" stageW={stageW} action={props.actions.right} tick={props.tick} {...sideProps('right')} />
+      {/* Centered octagon playfield so fighters stay proportional on phones and wide screens */}
+      <div ref={ref} className="relative w-full h-full max-w-4xl mx-auto">
+        <FighterSprite fighter={props.left} side="left" stageW={stageW} action={props.actions.left} tick={props.tick} {...sideProps('left')} />
+        <FighterSprite fighter={props.right} side="right" stageW={stageW} action={props.actions.right} tick={props.tick} {...sideProps('right')} />
 
-      {f && <FxLayer fx={f.fx} attacker={f.attacker} beatKey={f.beatKey} />}
+        {f && <FxLayer fx={f.fx} attacker={f.attacker} beatKey={f.beatKey} />}
 
-      {/* Move labels and damage numbers */}
-      {(['left', 'right'] as Side[]).map((side) => (
-        <AnimatePresence key={`lbl-${side}-${props.tick}`}>
-          {props.labels[side] && (
-            <motion.div
-              className="absolute top-[24%] px-2 py-0.5 rounded bg-black/70 text-white font-display text-lg tracking-wider z-10"
-              style={{ [side]: '10%' }}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-            >
-              {props.labels[side]}
-            </motion.div>
-          )}
-          {!!props.damage[side] && (
-            <motion.div
-              className="absolute top-[34%] font-display text-4xl font-extrabold text-red-400 z-10 [text-shadow:0_3px_0_#000]"
-              style={{ [side]: '22%' }}
-              initial={{ opacity: 0, y: 0 }}
-              animate={{ opacity: [0, 1, 1, 0], y: -50 }}
-              transition={{ duration: 1, delay: 0.2 }}
-            >
-              -{props.damage[side]}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      ))}
+        {/* Move labels and damage numbers */}
+        {(['left', 'right'] as Side[]).map((side) => (
+          <AnimatePresence key={`lbl-${side}-${props.tick}`}>
+            {props.labels[side] && (
+              <motion.div
+                className="absolute top-[22%] px-2.5 py-0.5 rounded-lg bg-slate-950/80 border border-sky-300/40 text-sky-100 font-display text-lg tracking-wider z-10 shadow-md"
+                style={{ [side]: '12%' }}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+              >
+                {props.labels[side]}
+              </motion.div>
+            )}
+            {!!props.damage[side] && (
+              <motion.div
+                className="absolute top-[30%] font-display text-4xl sm:text-5xl font-extrabold text-red-400 z-10 [text-shadow:0_3px_0_#000]"
+                style={{ [side]: '22%' }}
+                initial={{ opacity: 0, y: 0 }}
+                animate={{ opacity: [0, 1, 1, 0], y: -50 }}
+                transition={{ duration: 1, delay: 0.2 }}
+              >
+                -{props.damage[side]}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        ))}
 
-      {props.impactWord && (
-        <motion.div
-          key={`impact-${props.tick}`}
-          className="absolute left-1/2 top-[36%] font-display font-extrabold text-5xl text-[#FFE14D] z-20 [text-shadow:0_4px_0_#7a1d00,0_0_20px_rgba(0,0,0,0.8)] whitespace-nowrap"
-          initial={{ scale: 0, rotate: -20, x: '-50%' }}
-          animate={{ scale: [0, 1.3, 1], rotate: [-20, 6, -4], x: '-50%' }}
-          transition={{ duration: 0.4, delay: 0.15 }}
-        >
-          {props.impactWord}
-        </motion.div>
-      )}
+        {props.impactWord && (
+          <motion.div
+            key={`impact-${props.tick}`}
+            className="absolute left-1/2 top-[34%] font-display font-extrabold text-5xl sm:text-6xl text-[#FFE14D] z-20 [text-shadow:0_4px_0_#7a1d00,0_0_20px_rgba(0,0,0,0.8)] whitespace-nowrap"
+            initial={{ scale: 0, rotate: -20, x: '-50%' }}
+            animate={{ scale: [0, 1.3, 1], rotate: [-20, 6, -4], x: '-50%' }}
+            transition={{ duration: 0.4, delay: 0.15 }}
+          >
+            {props.impactWord}
+          </motion.div>
+        )}
 
-      {f?.bubble && (
-        <motion.div
-          key={`bubble-${f.beatKey}`}
-          className="absolute top-[12%] max-w-[46%] bg-white text-black text-sm font-bold rounded-2xl px-3 py-2 z-20 shadow-lg"
-          style={{ [f.bubble.side]: '4%' }}
-          initial={{ scale: 0, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.3 }}
-        >
-          {f.bubble.text}
-        </motion.div>
-      )}
+        {f?.bubble && (
+          <motion.div
+            key={`bubble-${f.beatKey}`}
+            className="absolute top-[19%] max-w-[44%] bg-white text-black text-xs sm:text-sm font-bold rounded-2xl px-3 py-2 z-20 shadow-lg"
+            style={{ [f.bubble.side]: '5%' }}
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ delay: 0.3 }}
+          >
+            {f.bubble.text}
+          </motion.div>
+        )}
+      </div>
     </div>
   );
 }
