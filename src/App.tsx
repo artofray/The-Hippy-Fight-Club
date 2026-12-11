@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import ClipVault from './components/ClipVault';
 import MatchupArena from './components/MatchupArena';
 import NftForge from './components/NftForge';
+import FightMode from './game/FightMode';
 import RosterStudio from './components/RosterStudio';
 import { initialCharacters } from './data/characters';
 import type { Character, FighterMediaState, VaultItem, WorkspaceTab } from './types/studio';
@@ -9,6 +10,7 @@ import type { Character, FighterMediaState, VaultItem, WorkspaceTab } from './ty
 const MINTED_STORAGE_KEY = 'hfc_minted_fighters_v1';
 
 const NAV_TABS: Array<{ key: WorkspaceTab; label: string }> = [
+  { key: 'fight', label: 'Fight' },
   { key: 'roster', label: 'Roster Studio' },
   { key: 'arena', label: 'Matchup Arena' },
   { key: 'forge', label: 'NFT Forge' },
@@ -30,7 +32,7 @@ export default function App() {
   const [mintedFighters, setMintedFighters] = useState<Character[]>(() => loadMintedFighters());
   const allCharacters = [...initialCharacters, ...mintedFighters];
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('roster');
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('fight');
   const [selectedFighterId, setSelectedFighterId] = useState<string>(initialCharacters[0].id);
   const [arenaRedId, setArenaRedId] = useState<string>('jim-morrison');
   const [arenaBlueId, setArenaBlueId] = useState<string>('tom-hanks-dad');
@@ -95,6 +97,10 @@ export default function App() {
     }
     setActiveTab('arena');
   };
+
+  if (activeTab === 'fight') {
+    return <FightMode onExit={() => setActiveTab('roster')} />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#101114] text-[#F4F5F7]">
